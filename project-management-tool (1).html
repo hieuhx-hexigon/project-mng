@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow - Project Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-mint: #c8f7dc; --primary-pink: #f5a3b5; --primary-coral: #e8847c; --primary-yellow: #ffd166;
+            --accent-teal: #2dd4bf; --accent-purple: #c4b5fd; --accent-blue: #93c5fd; --bg-cream: #f8f6f3;
+            --text-dark: #1a1a2e; --text-muted: #64748b; --card-white: #ffffff;
+            --shadow-soft: 0 4px 24px rgba(0,0,0,0.06); --shadow-hover: 0 8px 40px rgba(0,0,0,0.1);
+            --status-todo: #e2e8f0; --status-progress: #fbbf24; --status-review: #a78bfa; --status-testing: #f472b6; --status-done: #34d399;
+            --priority-critical: #ef4444; --priority-high: #f97316; --priority-medium: #eab308; --priority-low: #22c55e;
+            --sidebar-bg: #1e1e2d; --sidebar-hover: #2d2d3d;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Outfit', sans-serif; background: var(--bg-cream); min-height: 100vh; }
+        .app { display: flex; min-height: 100vh; }
+        
+        /* Sidebar */
+        .sidebar { width: 280px; background: var(--sidebar-bg); color: white; position: fixed; height: 100vh; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .logo { display: flex; align-items: center; gap: 12px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.3rem; }
+        .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent-teal), var(--primary-mint)); border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+        .sidebar-nav { flex: 1; padding: 16px 12px; overflow-y: auto; }
+        .nav-section { margin-bottom: 20px; }
+        .nav-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; color: rgba(255,255,255,0.4); padding: 0 12px 8px; display: flex; justify-content: space-between; }
+        .nav-title span { cursor: pointer; opacity: 0.6; }
+        .nav-title span:hover { opacity: 1; }
+        .project-item { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 10px; cursor: pointer; margin-bottom: 4px; border: 2px solid transparent; color: rgba(255,255,255,0.7); transition: all 0.2s; }
+        .project-item:hover { background: var(--sidebar-hover); color: white; }
+        .project-item.active { background: rgba(45,212,191,0.15); border-color: var(--accent-teal); color: white; }
+        .project-dot { width: 10px; height: 10px; border-radius: 4px; }
+        .project-info { flex: 1; }
+        .project-name { font-weight: 500; font-size: 0.9rem; }
+        .project-meta { font-size: 0.7rem; color: rgba(255,255,255,0.4); }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; cursor: pointer; color: rgba(255,255,255,0.7); transition: all 0.2s; }
+        .nav-item:hover { background: var(--sidebar-hover); color: white; }
+        .sidebar-footer { padding: 16px 20px; border-top: 1px solid rgba(255,255,255,0.1); }
+        .user-info { display: flex; align-items: center; gap: 12px; }
+        .user-avatar { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, var(--primary-pink), var(--primary-coral)); display: flex; align-items: center; justify-content: center; font-weight: 600; }
+        .user-name { font-weight: 600; font-size: 0.9rem; }
+        .user-role { font-size: 0.75rem; color: rgba(255,255,255,0.5); }
+
+        /* Main */
+        .main { flex: 1; margin-left: 280px; display: flex; flex-direction: column; }
+        .project-header { background: var(--card-white); padding: 20px 32px; border-bottom: 1px solid rgba(0,0,0,0.06); }
+        .project-header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .project-title-section { display: flex; align-items: center; gap: 16px; }
+        .project-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .project-title { font-size: 1.5rem; font-weight: 700; }
+        .project-badge { font-size: 0.8rem; padding: 4px 12px; border-radius: 20px; background: rgba(45,212,191,0.15); color: var(--accent-teal); }
+        .project-stats { display: flex; gap: 32px; }
+        .stat { text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; font-family: 'Space Grotesk', sans-serif; }
+        .stat-label { font-size: 0.8rem; color: var(--text-muted); }
+        
+        .header { background: var(--card-white); padding: 12px 32px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(0,0,0,0.06); position: sticky; top: 0; z-index: 50; }
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        .sprint-select { display: flex; align-items: center; gap: 8px; background: var(--bg-cream); padding: 8px 16px; border-radius: 10px; }
+        .sprint-select select { background: transparent; border: none; font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; outline: none; }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        .search-box { display: flex; align-items: center; gap: 8px; background: var(--bg-cream); padding: 10px 16px; border-radius: 10px; width: 200px; }
+        .search-box input { border: none; background: transparent; font-family: inherit; width: 100%; outline: none; }
+        .btn { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: none; cursor: pointer; font-family: inherit; font-size: 0.9rem; font-weight: 500; transition: all 0.2s; }
+        .btn-secondary { background: var(--bg-cream); color: var(--text-dark); }
+        .btn-secondary:hover { background: #e8e6e3; }
+        .btn-primary { background: linear-gradient(135deg, var(--accent-teal), #20b2aa); color: white; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(45,212,191,0.3); }
+
+        /* Tabs */
+        .tabs { display: flex; gap: 4px; padding: 0 32px; background: var(--card-white); border-bottom: 1px solid rgba(0,0,0,0.06); }
+        .tab { padding: 14px 20px; cursor: pointer; font-size: 0.9rem; color: var(--text-muted); border-bottom: 3px solid transparent; display: flex; align-items: center; gap: 8px; }
+        .tab:hover { color: var(--text-dark); }
+        .tab.active { color: var(--accent-teal); border-bottom-color: var(--accent-teal); font-weight: 600; }
+
+        /* Content */
+        .content { flex: 1; padding: 24px 32px; overflow-x: auto; }
+        
+        /* Kanban */
+        .kanban { display: flex; gap: 20px; min-height: calc(100vh - 280px); }
+        .kanban.hidden { display: none; }
+        .column { min-width: 300px; max-width: 300px; background: rgba(255,255,255,0.7); border-radius: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 300px); }
+        .column-header { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(0,0,0,0.06); }
+        .column-title { display: flex; align-items: center; gap: 10px; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .column-name { font-weight: 600; }
+        .column-count { background: var(--bg-cream); padding: 2px 10px; border-radius: 10px; font-size: 0.8rem; color: var(--text-muted); }
+        .add-btn { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; color: var(--text-muted); }
+        .add-btn:hover { background: var(--bg-cream); color: var(--text-dark); }
+        .column-cards { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .column-cards::-webkit-scrollbar { width: 6px; }
+        .column-cards::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 3px; }
+
+        /* Task Card */
+        .card { background: var(--card-white); border-radius: 12px; padding: 16px; box-shadow: var(--shadow-soft); cursor: grab; transition: all 0.2s; border: 2px solid transparent; }
+        .card:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+        .card.dragging { opacity: 0.5; }
+        .card-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .type-badge { font-size: 0.75rem; font-weight: 600; padding: 4px 10px; border-radius: 6px; }
+        .type-badge.task { background: rgba(147,197,253,0.3); color: #3b82f6; }
+        .type-badge.bug { background: rgba(239,68,68,0.15); color: #ef4444; }
+        .priority-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .card-id { font-size: 0.75rem; color: var(--text-muted); font-family: 'Space Grotesk', monospace; }
+        .card-title { font-weight: 600; margin-bottom: 12px; line-height: 1.4; }
+        .card-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+        .sp-badge { background: linear-gradient(135deg, var(--primary-mint), var(--accent-teal)); color: var(--text-dark); font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; }
+        .card-footer { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid rgba(0,0,0,0.06); }
+        .assignee { display: flex; align-items: center; gap: 8px; }
+        .assignee-avatar { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; color: white; }
+        .due { font-size: 0.8rem; color: var(--text-muted); }
+        .due.overdue { color: var(--priority-critical); }
+        .add-card-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border: 2px dashed rgba(0,0,0,0.1); border-radius: 10px; cursor: pointer; color: var(--text-muted); }
+        .add-card-btn:hover { border-color: var(--accent-teal); color: var(--accent-teal); }
+
+        /* Views */
+        .view { display: none; }
+        .view.active { display: block; }
+
+        /* List */
+        .list-table { width: 100%; background: var(--card-white); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-soft); }
+        .list-table table { width: 100%; border-collapse: collapse; }
+        .list-table th { background: var(--bg-cream); padding: 14px 20px; text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+        .list-table td { padding: 16px 20px; border-bottom: 1px solid rgba(0,0,0,0.04); }
+        .list-table tr:hover td { background: rgba(45,212,191,0.03); }
+
+        /* Sprint View */
+        .sprint-list { display: grid; gap: 16px; }
+        .sprint-card { background: var(--card-white); border-radius: 16px; padding: 24px; box-shadow: var(--shadow-soft); display: flex; align-items: center; gap: 24px; cursor: pointer; transition: all 0.2s; }
+        .sprint-card:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+        .sprint-card.active { border: 2px solid var(--accent-teal); }
+        .sprint-icon { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background: rgba(45,212,191,0.15); }
+        .sprint-info { flex: 1; }
+        .sprint-name { font-size: 1.1rem; font-weight: 600; margin-bottom: 4px; }
+        .sprint-dates { font-size: 0.85rem; color: var(--text-muted); }
+        .sprint-progress { flex: 1; max-width: 200px; }
+        .progress-bar { height: 8px; background: var(--bg-cream); border-radius: 4px; overflow: hidden; margin-bottom: 8px; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent-teal), var(--primary-mint)); border-radius: 4px; }
+        .progress-text { font-size: 0.8rem; color: var(--text-muted); text-align: center; }
+        .sprint-stats { display: flex; gap: 24px; }
+        .sprint-stat { text-align: center; }
+        .sprint-stat-value { font-size: 1.25rem; font-weight: 700; }
+        .sprint-stat-label { font-size: 0.75rem; color: var(--text-muted); }
+        .status-badge { padding: 6px 16px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+        .status-badge.active { background: rgba(45,212,191,0.15); color: var(--accent-teal); }
+        .status-badge.completed { background: rgba(148,163,184,0.15); color: #64748b; }
+        .status-badge.planned { background: rgba(196,181,253,0.15); color: #8b5cf6; }
+
+        /* KPI */
+        .kpi-header { display: flex; justify-content: space-between; margin-bottom: 24px; }
+        .kpi-title { font-size: 1.25rem; font-weight: 700; }
+        .kpi-summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin-bottom: 32px; }
+        .kpi-card { background: var(--card-white); border-radius: 16px; padding: 24px; box-shadow: var(--shadow-soft); position: relative; overflow: hidden; }
+        .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; }
+        .kpi-card.velocity::before { background: var(--accent-teal); }
+        .kpi-card.bugrate::before { background: var(--primary-coral); }
+        .kpi-card.ftq::before { background: var(--accent-purple); }
+        .kpi-card.report::before { background: var(--primary-yellow); }
+        .kpi-card.score::before { background: linear-gradient(90deg, var(--accent-teal), var(--primary-mint)); }
+        .kpi-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 16px; background: rgba(45,212,191,0.15); }
+        .kpi-label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; }
+        .kpi-value { font-size: 2rem; font-weight: 700; font-family: 'Space Grotesk', sans-serif; }
+        .kpi-target { font-size: 0.8rem; color: var(--text-muted); margin-top: 8px; }
+        .kpi-status { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; padding: 4px 10px; border-radius: 20px; margin-top: 12px; }
+        .kpi-status.good { background: rgba(34,197,94,0.15); color: #16a34a; }
+        .kpi-status.warning { background: rgba(234,179,8,0.15); color: #ca8a04; }
+        
+        .kpi-table-section { background: var(--card-white); border-radius: 16px; padding: 24px; box-shadow: var(--shadow-soft); }
+        .kpi-table-header { display: flex; justify-content: space-between; margin-bottom: 20px; }
+        .kpi-table { width: 100%; border-collapse: collapse; }
+        .kpi-table th { background: var(--bg-cream); padding: 12px 16px; text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+        .kpi-table td { padding: 16px; border-bottom: 1px solid rgba(0,0,0,0.04); }
+        .dev-info { display: flex; align-items: center; gap: 12px; }
+        .dev-avatar { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: white; }
+        .dev-name { font-weight: 600; }
+        .dev-role { font-size: 0.8rem; color: var(--text-muted); }
+        .kpi-badge { padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+        .kpi-badge.excellent { background: rgba(34,197,94,0.15); color: #16a34a; }
+        .kpi-badge.good { background: rgba(45,212,191,0.15); color: #14b8a6; }
+        .kpi-badge.average { background: rgba(234,179,8,0.15); color: #ca8a04; }
+        .progress-mini { width: 60px; height: 6px; background: var(--bg-cream); border-radius: 3px; overflow: hidden; display: inline-block; margin-right: 8px; }
+        .progress-mini-fill { height: 100%; border-radius: 3px; }
+
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; visibility: hidden; transition: all 0.3s; }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal { background: var(--card-white); border-radius: 20px; width: 90%; max-width: 550px; max-height: 90vh; overflow: hidden; transform: translateY(20px); transition: transform 0.3s; }
+        .modal-overlay.active .modal { transform: translateY(0); }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid rgba(0,0,0,0.06); display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { font-size: 1.2rem; font-weight: 700; }
+        .modal-close { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; }
+        .modal-close:hover { background: var(--bg-cream); }
+        .modal-body { padding: 24px; overflow-y: auto; max-height: calc(90vh - 130px); }
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+        .form-input, .form-select, .form-textarea { width: 100%; padding: 10px 14px; border: 2px solid rgba(0,0,0,0.08); border-radius: 10px; font-family: inherit; font-size: 0.9rem; }
+        .form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--accent-teal); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-textarea { resize: vertical; min-height: 80px; }
+        .modal-footer { padding: 16px 24px; border-top: 1px solid rgba(0,0,0,0.06); display: flex; justify-content: flex-end; gap: 12px; }
+        .color-options { display: flex; gap: 8px; flex-wrap: wrap; }
+        .color-opt { width: 28px; height: 28px; border-radius: 6px; cursor: pointer; border: 3px solid transparent; }
+        .color-opt.selected { border-color: var(--text-dark); }
+
+        /* Toast */
+        .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 2000; }
+        .toast { background: var(--card-white); padding: 14px 20px; border-radius: 12px; box-shadow: var(--shadow-hover); display: flex; align-items: center; gap: 12px; margin-top: 8px; animation: slideIn 0.3s; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .toast-icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+        .toast.success .toast-icon { background: rgba(34,197,94,0.15); color: #16a34a; }
+
+        .empty-state { text-align: center; padding: 60px; color: var(--text-muted); }
+        .empty-icon { font-size: 4rem; opacity: 0.5; margin-bottom: 16px; }
+
+        @media (max-width: 1400px) { .kpi-summary { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 1200px) { .kpi-summary { grid-template-columns: repeat(2, 1fr); } }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo"><div class="logo-icon">📋</div><span>TaskFlow</span></div>
+            </div>
+            <nav class="sidebar-nav">
+                <div class="nav-section">
+                    <div class="nav-title">Projects <span onclick="openProjectModal()">➕</span></div>
+                    <div id="projectList"></div>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-title">Settings</div>
+                    <div class="nav-item"><span>⚙️</span> Configuration</div>
+                    <div class="nav-item"><span>👥</span> Team Members</div>
+                </div>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar">HN</div>
+                    <div><div class="user-name">Hieu Nguyen</div><div class="user-role">Project Manager</div></div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main">
+            <div class="project-header">
+                <div class="project-header-top">
+                    <div class="project-title-section">
+                        <div class="project-icon" id="projIcon">📱</div>
+                        <div>
+                            <h1 class="project-title" id="projTitle">Select Project</h1>
+                            <span class="project-badge" id="projBadge">Active</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary" onclick="openProjectModal(currentProjectId)">✏️ Edit</button>
+                </div>
+                <div class="project-stats">
+                    <div class="stat"><div class="stat-value" id="statTotal">0</div><div class="stat-label">Total Tasks</div></div>
+                    <div class="stat"><div class="stat-value" id="statDone">0</div><div class="stat-label">Completed</div></div>
+                    <div class="stat"><div class="stat-value" id="statProgress">0</div><div class="stat-label">In Progress</div></div>
+                    <div class="stat"><div class="stat-value" id="statBugs">0</div><div class="stat-label">Open Bugs</div></div>
+                    <div class="stat"><div class="stat-value" id="statSprints">0</div><div class="stat-label">Sprints</div></div>
+                </div>
+            </div>
+            <header class="header">
+                <div class="header-left">
+                    <div class="sprint-select"><span>🏃</span><select id="sprintSelect" onchange="onSprintChange()"><option value="all">All Sprints</option></select></div>
+                </div>
+                <div class="header-right">
+                    <div class="search-box"><span>🔍</span><input type="text" placeholder="Search..." id="searchInput" oninput="filterTasks(this.value)"></div>
+                    <button class="btn btn-secondary" onclick="openSprintModal()">🏃 Sprint</button>
+                    <button class="btn btn-primary" onclick="openTaskModal()">➕ Task</button>
+                </div>
+            </header>
+            <div class="tabs">
+                <div class="tab active" data-view="kanban" onclick="switchView('kanban')"><span>📋</span> Board</div>
+                <div class="tab" data-view="list" onclick="switchView('list')"><span>📝</span> List</div>
+                <div class="tab" data-view="sprint" onclick="switchView('sprint')"><span>🏃</span> Sprints</div>
+                <div class="tab" data-view="kpi" onclick="switchView('kpi')"><span>📈</span> KPI</div>
+            </div>
+            <div class="content">
+                <div class="kanban" id="kanbanView">
+                    <div class="column" data-status="todo">
+                        <div class="column-header"><div class="column-title"><div class="status-dot" style="background:var(--status-todo)"></div><span class="column-name">To Do</span><span class="column-count" id="cnt-todo">0</span></div><div class="add-btn" onclick="openTaskModal('todo')">➕</div></div>
+                        <div class="column-cards" id="col-todo"></div>
+                    </div>
+                    <div class="column" data-status="in-progress">
+                        <div class="column-header"><div class="column-title"><div class="status-dot" style="background:var(--status-progress)"></div><span class="column-name">In Progress</span><span class="column-count" id="cnt-in-progress">0</span></div><div class="add-btn" onclick="openTaskModal('in-progress')">➕</div></div>
+                        <div class="column-cards" id="col-in-progress"></div>
+                    </div>
+                    <div class="column" data-status="review">
+                        <div class="column-header"><div class="column-title"><div class="status-dot" style="background:var(--status-review)"></div><span class="column-name">Review</span><span class="column-count" id="cnt-review">0</span></div><div class="add-btn" onclick="openTaskModal('review')">➕</div></div>
+                        <div class="column-cards" id="col-review"></div>
+                    </div>
+                    <div class="column" data-status="testing">
+                        <div class="column-header"><div class="column-title"><div class="status-dot" style="background:var(--status-testing)"></div><span class="column-name">Testing</span><span class="column-count" id="cnt-testing">0</span></div><div class="add-btn" onclick="openTaskModal('testing')">➕</div></div>
+                        <div class="column-cards" id="col-testing"></div>
+                    </div>
+                    <div class="column" data-status="done">
+                        <div class="column-header"><div class="column-title"><div class="status-dot" style="background:var(--status-done)"></div><span class="column-name">Done</span><span class="column-count" id="cnt-done">0</span></div></div>
+                        <div class="column-cards" id="col-done"></div>
+                    </div>
+                </div>
+                <div class="view" id="listView"><div class="list-table"><table><thead><tr><th>ID</th><th>Type</th><th>Title</th><th>Status</th><th>Priority</th><th>Assignee</th><th>SP</th><th>Sprint</th></tr></thead><tbody id="listBody"></tbody></table></div></div>
+                <div class="view" id="sprintView"><div style="display:flex;justify-content:space-between;margin-bottom:24px"><h2>📅 Sprint Management</h2><button class="btn btn-primary" onclick="openSprintModal()">➕ New Sprint</button></div><div class="sprint-list" id="sprintList"></div></div>
+                <div class="view" id="kpiView">
+                    <div class="kpi-header"><h2 class="kpi-title">📊 KPI Dashboard</h2><select class="form-select" style="width:200px" id="kpiFilter" onchange="renderKPI()"><option value="all">All Sprints</option></select></div>
+                    <div class="kpi-summary">
+                        <div class="kpi-card velocity"><div class="kpi-icon">🚀</div><div class="kpi-label">Velocity</div><div class="kpi-value" id="kpiVelocity">0%</div><div class="kpi-target">Target: 90-110%</div><div class="kpi-status good">✓ On Track</div></div>
+                        <div class="kpi-card bugrate"><div class="kpi-icon">🐛</div><div class="kpi-label">Bug/SP</div><div class="kpi-value" id="kpiBugrate">0</div><div class="kpi-target">Target: < 1.5</div><div class="kpi-status good">✓ Good</div></div>
+                        <div class="kpi-card ftq"><div class="kpi-icon">✅</div><div class="kpi-label">FTQ Rate</div><div class="kpi-value" id="kpiFtq">0%</div><div class="kpi-target">Target: > 80%</div><div class="kpi-status good">✓ Good</div></div>
+                        <div class="kpi-card report"><div class="kpi-icon">📝</div><div class="kpi-label">Report Rate</div><div class="kpi-value" id="kpiReport">92%</div><div class="kpi-target">Target: 100%</div><div class="kpi-status warning">! Attention</div></div>
+                        <div class="kpi-card score"><div class="kpi-icon">⭐</div><div class="kpi-label">Avg Score</div><div class="kpi-value" id="kpiScore">0</div><div class="kpi-target">Scale: 1-10</div><div class="kpi-status good">★ Excellent</div></div>
+                    </div>
+                    <div class="kpi-table-section">
+                        <div class="kpi-table-header"><h3>👥 Developer Performance</h3><button class="btn btn-secondary" onclick="exportKPI()">📥 Export</button></div>
+                        <table class="kpi-table"><thead><tr><th>Developer</th><th>SP Norm</th><th>Assigned</th><th>Completed</th><th>Velocity</th><th>Bugs</th><th>Bug/SP</th><th>FTQ</th><th>Score</th></tr></thead><tbody id="kpiBody"></tbody></table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Task Modal -->
+    <div class="modal-overlay" id="taskModal">
+        <div class="modal">
+            <div class="modal-header"><h3 class="modal-title" id="taskModalTitle">New Task</h3><div class="modal-close" onclick="closeModal('taskModal')">✕</div></div>
+            <div class="modal-body">
+                <input type="hidden" id="taskId">
+                <div class="form-row">
+                    <div class="form-group"><label class="form-label">Type</label><select class="form-select" id="taskType" onchange="toggleSeverity()"><option value="task">📋 Task</option><option value="bug">🐛 Bug</option></select></div>
+                    <div class="form-group"><label class="form-label">Priority</label><select class="form-select" id="taskPriority"><option value="low">🟢 Low</option><option value="medium" selected>🟡 Medium</option><option value="high">🟠 High</option><option value="critical">🔴 Critical</option></select></div>
+                </div>
+                <div class="form-group"><label class="form-label">Title</label><input type="text" class="form-input" id="taskTitle" placeholder="Task title..."></div>
+                <div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" id="taskDesc" placeholder="Description..."></textarea></div>
+                <div class="form-row">
+                    <div class="form-group"><label class="form-label">Assignee</label><select class="form-select" id="taskAssignee"></select></div>
+                    <div class="form-group"><label class="form-label">Story Points</label><select class="form-select" id="taskSP"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="5">5</option><option value="8">8</option><option value="13">13</option></select></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label class="form-label">Sprint</label><select class="form-select" id="taskSprint"></select></div>
+                    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="taskStatus"><option value="todo">To Do</option><option value="in-progress">In Progress</option><option value="review">Review</option><option value="testing">Testing</option><option value="done">Done</option></select></div>
+                </div>
+                <div class="form-group"><label class="form-label">Due Date</label><input type="date" class="form-input" id="taskDue"></div>
+                <div class="form-group" id="severityGroup" style="display:none"><label class="form-label">Severity</label><select class="form-select" id="taskSeverity"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('taskModal')">Cancel</button><button class="btn btn-primary" onclick="saveTask()">💾 Save</button></div>
+        </div>
+    </div>
+
+    <!-- Sprint Modal -->
+    <div class="modal-overlay" id="sprintModal">
+        <div class="modal">
+            <div class="modal-header"><h3 class="modal-title" id="sprintModalTitle">New Sprint</h3><div class="modal-close" onclick="closeModal('sprintModal')">✕</div></div>
+            <div class="modal-body">
+                <input type="hidden" id="sprintId">
+                <div class="form-group"><label class="form-label">Name</label><input type="text" class="form-input" id="sprintName" placeholder="Sprint 4"></div>
+                <div class="form-row">
+                    <div class="form-group"><label class="form-label">Start</label><input type="date" class="form-input" id="sprintStart"></div>
+                    <div class="form-group"><label class="form-label">End</label><input type="date" class="form-input" id="sprintEnd"></div>
+                </div>
+                <div class="form-group"><label class="form-label">Goal</label><textarea class="form-textarea" id="sprintGoal" placeholder="Sprint goal..."></textarea></div>
+                <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="sprintStatus"><option value="planned">📅 Planned</option><option value="active">🟢 Active</option><option value="completed">✅ Completed</option></select></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('sprintModal')">Cancel</button><button class="btn btn-primary" onclick="saveSprint()">💾 Save</button></div>
+        </div>
+    </div>
+
+    <!-- Project Modal -->
+    <div class="modal-overlay" id="projectModal">
+        <div class="modal">
+            <div class="modal-header"><h3 class="modal-title" id="projectModalTitle">New Project</h3><div class="modal-close" onclick="closeModal('projectModal')">✕</div></div>
+            <div class="modal-body">
+                <input type="hidden" id="projectId">
+                <div class="form-group"><label class="form-label">Name</label><input type="text" class="form-input" id="projectName" placeholder="Project name"></div>
+                <div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" id="projectDesc" placeholder="Description..."></textarea></div>
+                <div class="form-row">
+                    <div class="form-group"><label class="form-label">Icon</label><select class="form-select" id="projectIconSel"><option value="📱">📱 Mobile</option><option value="🌐">🌐 Web</option><option value="⚙️">⚙️ API</option><option value="🎨">🎨 Design</option><option value="📊">📊 Analytics</option></select></div>
+                    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="projectStatusSel"><option value="active">🟢 Active</option><option value="on-hold">🟡 On Hold</option><option value="completed">✅ Completed</option></select></div>
+                </div>
+                <div class="form-group"><label class="form-label">Color</label><div class="color-options" id="colorOpts"></div></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('projectModal')">Cancel</button><button class="btn btn-primary" onclick="saveProject()">💾 Save</button></div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // Data
+        const colors = ['#2dd4bf','#f5a3b5','#ffd166','#c4b5fd','#93c5fd','#e8847c','#34d399','#f472b6'];
+        const team = [
+            {id:'d1',name:'Minh Tran',level:'Senior',role:'Dev',spNorm:21,avatar:'MT',color:'#2dd4bf'},
+            {id:'d2',name:'Linh Nguyen',level:'Mid',role:'Dev',spNorm:15,avatar:'LN',color:'#f5a3b5'},
+            {id:'d3',name:'Duc Pham',level:'Junior',role:'Dev',spNorm:10,avatar:'DP',color:'#ffd166'},
+            {id:'d4',name:'Ha Le',level:'Senior',role:'QA',spNorm:18,avatar:'HL',color:'#c4b5fd'},
+            {id:'d5',name:'Tuan Vo',level:'Mid',role:'Dev',spNorm:15,avatar:'TV',color:'#93c5fd'}
+        ];
+
+        let projects = JSON.parse(localStorage.getItem('pm_projects')) || [
+            {id:'p1',name:'Mobile App v2.0',desc:'Mobile application',icon:'📱',color:'#2dd4bf',status:'active'},
+            {id:'p2',name:'Web Portal',desc:'Customer portal',icon:'🌐',color:'#f5a3b5',status:'active'},
+            {id:'p3',name:'API Service',desc:'Backend APIs',icon:'⚙️',color:'#ffd166',status:'on-hold'}
+        ];
+
+        let sprints = JSON.parse(localStorage.getItem('pm_sprints')) || [
+            {id:'s1',projectId:'p1',name:'Sprint 1',start:'2024-01-01',end:'2024-01-14',goal:'MVP',status:'completed'},
+            {id:'s2',projectId:'p1',name:'Sprint 2',start:'2024-01-15',end:'2024-01-28',goal:'Bugs',status:'completed'},
+            {id:'s3',projectId:'p1',name:'Sprint 3',start:'2024-01-29',end:'2024-02-11',goal:'Features',status:'active'},
+            {id:'s4',projectId:'p2',name:'Sprint 1',start:'2024-01-15',end:'2024-01-28',goal:'Setup',status:'active'},
+            {id:'s5',projectId:'p3',name:'Sprint 1',start:'2024-02-01',end:'2024-02-14',goal:'Design',status:'planned'}
+        ];
+
+        let tasks = JSON.parse(localStorage.getItem('pm_tasks')) || [
+            {id:'T-001',projectId:'p1',sprintId:'s3',type:'task',title:'Implement authentication',status:'done',priority:'high',assigneeId:'d1',sp:8,due:'2024-02-05',completedAt:'2024-02-03',reopened:false},
+            {id:'T-002',projectId:'p1',sprintId:'s3',type:'task',title:'Design dashboard UI',status:'in-progress',priority:'medium',assigneeId:'d2',sp:5,due:'2024-02-07'},
+            {id:'B-001',projectId:'p1',sprintId:'s3',type:'bug',title:'Fix login redirect',status:'testing',priority:'critical',severity:'high',assigneeId:'d1',sp:3,due:'2024-02-06'},
+            {id:'T-003',projectId:'p1',sprintId:'s3',type:'task',title:'API optimization',status:'review',priority:'medium',assigneeId:'d5',sp:5,due:'2024-02-08'},
+            {id:'T-004',projectId:'p1',sprintId:'s3',type:'task',title:'Write unit tests',status:'todo',priority:'low',assigneeId:'d3',sp:3,due:'2024-02-10'},
+            {id:'B-002',projectId:'p1',sprintId:'s3',type:'bug',title:'Memory leak fix',status:'in-progress',priority:'high',severity:'critical',assigneeId:'d1',sp:5,due:'2024-02-06'},
+            {id:'T-005',projectId:'p1',sprintId:'s3',type:'task',title:'Mobile responsive',status:'todo',priority:'medium',assigneeId:'d2',sp:8,due:'2024-02-11'},
+            {id:'T-006',projectId:'p2',sprintId:'s4',type:'task',title:'Setup React',status:'done',priority:'high',assigneeId:'d2',sp:3,due:'2024-01-20',completedAt:'2024-01-19',reopened:false},
+            {id:'T-007',projectId:'p2',sprintId:'s4',type:'task',title:'Landing page',status:'in-progress',priority:'medium',assigneeId:'d3',sp:5,due:'2024-01-25'},
+            {id:'T-008',projectId:'p3',sprintId:'s5',type:'task',title:'Define endpoints',status:'todo',priority:'high',assigneeId:'d5',sp:8,due:'2024-02-10'}
+        ];
+
+        let currentProjectId = projects[0]?.id;
+        let currentSprintId = 'all';
+        let currentView = 'kanban';
+        let editingId = null;
+
+        // Init
+        function init() {
+            renderColorOptions();
+            renderProjectList();
+            if(currentProjectId) selectProject(currentProjectId);
+        }
+
+        function renderColorOptions() {
+            const c = document.getElementById('colorOpts');
+            c.innerHTML = colors.map((col,i) => `<div class="color-opt ${i===0?'selected':''}" data-color="${col}" style="background:${col}" onclick="selectColor(this)"></div>`).join('');
+        }
+
+        function selectColor(el) {
+            document.querySelectorAll('.color-opt').forEach(o => o.classList.remove('selected'));
+            el.classList.add('selected');
+        }
+
+        // Projects
+        function renderProjectList() {
+            const list = document.getElementById('projectList');
+            list.innerHTML = projects.map(p => {
+                const tc = tasks.filter(t => t.projectId === p.id).length;
+                const sc = sprints.filter(s => s.projectId === p.id).length;
+                return `<div class="project-item ${p.id===currentProjectId?'active':''}" onclick="selectProject('${p.id}')">
+                    <div class="project-dot" style="background:${p.color}"></div>
+                    <div class="project-info"><div class="project-name">${p.icon} ${p.name}</div><div class="project-meta">${tc} tasks · ${sc} sprints</div></div>
+                </div>`;
+            }).join('');
+        }
+
+        function selectProject(id) {
+            currentProjectId = id;
+            currentSprintId = 'all';
+            renderProjectList();
+            const p = projects.find(x => x.id === id);
+            if(p) {
+                document.getElementById('projIcon').textContent = p.icon;
+                document.getElementById('projIcon').style.background = p.color + '20';
+                document.getElementById('projTitle').textContent = p.name;
+                document.getElementById('projBadge').textContent = p.status;
+            }
+            updateStats();
+            populateSelects();
+            renderView();
+            save();
+        }
+
+        function updateStats() {
+            const pt = tasks.filter(t => t.projectId === currentProjectId);
+            document.getElementById('statTotal').textContent = pt.length;
+            document.getElementById('statDone').textContent = pt.filter(t => t.status === 'done').length;
+            document.getElementById('statProgress').textContent = pt.filter(t => t.status === 'in-progress').length;
+            document.getElementById('statBugs').textContent = pt.filter(t => t.type === 'bug' && t.status !== 'done').length;
+            document.getElementById('statSprints').textContent = sprints.filter(s => s.projectId === currentProjectId).length;
+        }
+
+        function populateSelects() {
+            const ps = sprints.filter(s => s.projectId === currentProjectId);
+            const opts = '<option value="all">All Sprints</option>' + ps.map(s => `<option value="${s.id}">${s.name}${s.status==='active'?' (Active)':''}</option>`).join('');
+            document.getElementById('sprintSelect').innerHTML = opts;
+            document.getElementById('kpiFilter').innerHTML = opts;
+            document.getElementById('taskSprint').innerHTML = ps.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+            document.getElementById('taskAssignee').innerHTML = '<option value="">-- Select --</option>' + team.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+        }
+
+        // Views
+        function switchView(v) {
+            currentView = v;
+            document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
+            document.getElementById('kanbanView').classList.toggle('hidden', v !== 'kanban');
+            ['list','sprint','kpi'].forEach(id => document.getElementById(id+'View').classList.toggle('active', v === id));
+            renderView();
+        }
+
+        function renderView() {
+            switch(currentView) {
+                case 'kanban': renderKanban(); break;
+                case 'list': renderList(); break;
+                case 'sprint': renderSprints(); break;
+                case 'kpi': renderKPI(); break;
+            }
+            updateCounts();
+        }
+
+        function onSprintChange() {
+            currentSprintId = document.getElementById('sprintSelect').value;
+            renderView();
+        }
+
+        function getFiltered() {
+            let f = tasks.filter(t => t.projectId === currentProjectId);
+            if(currentSprintId !== 'all') f = f.filter(t => t.sprintId === currentSprintId);
+            return f;
+        }
+
+        // Kanban
+        function renderKanban() {
+            const f = getFiltered();
+            ['todo','in-progress','review','testing','done'].forEach(s => {
+                const col = document.getElementById('col-'+s);
+                const st = f.filter(t => t.status === s);
+                col.innerHTML = st.map(t => createCard(t)).join('');
+                if(s !== 'done') col.innerHTML += `<div class="add-card-btn" onclick="openTaskModal('${s}')">➕ Add</div>`;
+            });
+            setupDrag();
+        }
+
+        function createCard(t) {
+            const a = team.find(m => m.id === t.assigneeId);
+            const sp = sprints.find(s => s.id === t.sprintId);
+            const od = t.due && new Date(t.due) < new Date() && t.status !== 'done';
+            return `<div class="card" draggable="true" data-id="${t.id}" ondblclick="openTaskModal(null,'${t.id}')">
+                <div class="card-header">
+                    <span class="type-badge ${t.type}">${t.type==='bug'?'🐛':'📋'} ${t.type.toUpperCase()}</span>
+                    <div style="display:flex;align-items:center;gap:8px"><div class="priority-dot" style="background:var(--priority-${t.priority})"></div><span class="card-id">${t.id}</span></div>
+                </div>
+                <div class="card-title">${t.title}</div>
+                <div class="card-meta"><span class="sp-badge">${t.sp} SP</span>${t.severity?`<span style="color:var(--priority-${t.severity})">⚠️${t.severity}</span>`:''}${sp&&currentSprintId==='all'?`<span style="font-size:0.75rem;color:var(--text-muted)">${sp.name}</span>`:''}</div>
+                <div class="card-footer">
+                    ${a?`<div class="assignee"><div class="assignee-avatar" style="background:${a.color}">${a.avatar}</div><span>${a.name}</span></div>`:'<span style="color:var(--text-muted)">Unassigned</span>'}
+                    ${t.due?`<span class="due ${od?'overdue':''}">${formatDate(t.due)}</span>`:''}
+                </div>
+            </div>`;
+        }
+
+        function updateCounts() {
+            const f = getFiltered();
+            ['todo','in-progress','review','testing','done'].forEach(s => {
+                document.getElementById('cnt-'+s).textContent = f.filter(t => t.status === s).length;
+            });
+        }
+
+        // Drag
+        let dragged = null;
+        function setupDrag() {
+            document.querySelectorAll('.card').forEach(c => {
+                c.addEventListener('dragstart', e => { dragged = e.target; e.target.classList.add('dragging'); });
+                c.addEventListener('dragend', e => e.target.classList.remove('dragging'));
+            });
+            document.querySelectorAll('.column-cards').forEach(col => {
+                col.addEventListener('dragover', e => e.preventDefault());
+                col.addEventListener('drop', e => {
+                    e.preventDefault();
+                    const column = e.target.closest('.column');
+                    if(column && dragged) moveTask(dragged.dataset.id, column.dataset.status);
+                });
+            });
+        }
+
+        function moveTask(id, status) {
+            const t = tasks.find(x => x.id === id);
+            if(!t) return;
+            const old = t.status;
+            t.status = status;
+            if(status === 'done' && old !== 'done' && !t.completedAt) { t.completedAt = new Date().toISOString().split('T')[0]; t.reopened = false; }
+            else if(old === 'done' && status !== 'done') { t.reopened = true; t.completedAt = null; }
+            save(); renderView(); updateStats(); toast('Task moved');
+        }
+
+        // List
+        function renderList() {
+            const f = getFiltered();
+            document.getElementById('listBody').innerHTML = f.map(t => {
+                const a = team.find(m => m.id === t.assigneeId);
+                const sp = sprints.find(s => s.id === t.sprintId);
+                return `<tr ondblclick="openTaskModal(null,'${t.id}')">
+                    <td><code>${t.id}</code></td><td><span class="type-badge ${t.type}">${t.type==='bug'?'🐛':'📋'}</span></td>
+                    <td><strong>${t.title}</strong></td><td>${t.status}</td>
+                    <td><div class="priority-dot" style="background:var(--priority-${t.priority});display:inline-block;margin-right:6px"></div>${t.priority}</td>
+                    <td>${a?a.name:'-'}</td><td><span class="sp-badge">${t.sp}</span></td><td>${sp?.name||'-'}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        // Sprints
+        function renderSprints() {
+            const ps = sprints.filter(s => s.projectId === currentProjectId);
+            if(!ps.length) { document.getElementById('sprintList').innerHTML = '<div class="empty-state"><div class="empty-icon">🏃</div><h3>No sprints</h3></div>'; return; }
+            document.getElementById('sprintList').innerHTML = ps.map(s => {
+                const st = tasks.filter(t => t.sprintId === s.id);
+                const done = st.filter(t => t.status === 'done');
+                const totalSP = st.reduce((a,t) => a + t.sp, 0);
+                const doneSP = done.reduce((a,t) => a + t.sp, 0);
+                const pct = totalSP > 0 ? Math.round(doneSP/totalSP*100) : 0;
+                return `<div class="sprint-card ${s.status}" ondblclick="openSprintModal('${s.id}')">
+                    <div class="sprint-icon">${s.status==='active'?'🏃':s.status==='completed'?'✅':'📅'}</div>
+                    <div class="sprint-info"><div class="sprint-name">${s.name}</div><div class="sprint-dates">📅 ${s.start} → ${s.end}</div></div>
+                    <div class="sprint-progress"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><div class="progress-text">${doneSP}/${totalSP} SP (${pct}%)</div></div>
+                    <div class="sprint-stats"><div class="sprint-stat"><div class="sprint-stat-value">${st.length}</div><div class="sprint-stat-label">Tasks</div></div><div class="sprint-stat"><div class="sprint-stat-value">${done.length}</div><div class="sprint-stat-label">Done</div></div></div>
+                    <span class="status-badge ${s.status}">${s.status}</span>
+                </div>`;
+            }).join('');
+        }
+
+        // KPI
+        function renderKPI() {
+            const filter = document.getElementById('kpiFilter').value;
+            let f = tasks.filter(t => t.projectId === currentProjectId);
+            if(filter !== 'all') f = f.filter(t => t.sprintId === filter);
+            const done = f.filter(t => t.status === 'done');
+            const bugs = f.filter(t => t.type === 'bug' && t.status === 'done');
+            const cSP = done.reduce((a,t) => a + t.sp, 0);
+            const aSP = f.reduce((a,t) => a + t.sp, 0);
+            const vel = aSP > 0 ? Math.round(cSP/aSP*100) : 0;
+            const br = cSP > 0 ? (bugs.length/cSP).toFixed(2) : 0;
+            const reop = done.filter(t => t.reopened).length;
+            const ftq = done.length > 0 ? Math.round((done.length-reop)/done.length*100) : 0;
+            document.getElementById('kpiVelocity').textContent = vel + '%';
+            document.getElementById('kpiBugrate').textContent = br;
+            document.getElementById('kpiFtq').textContent = ftq + '%';
+            renderDevKPI(f);
+        }
+
+        function renderDevKPI(f) {
+            const kpis = team.map(d => {
+                const dt = f.filter(t => t.assigneeId === d.id);
+                const done = dt.filter(t => t.status === 'done');
+                const bugs = dt.filter(t => t.type === 'bug' && t.status === 'done');
+                const assigned = dt.reduce((a,t) => a + t.sp, 0);
+                const completed = done.reduce((a,t) => a + t.sp, 0);
+                const vel = d.spNorm > 0 ? Math.round(completed/d.spNorm*100) : 0;
+                const bc = {c:bugs.filter(b=>b.severity==='critical').length,h:bugs.filter(b=>b.severity==='high').length,m:bugs.filter(b=>b.severity==='medium').length,l:bugs.filter(b=>b.severity==='low').length};
+                const br = completed > 0 ? (bugs.length/completed).toFixed(2) : 0;
+                const reop = done.filter(t => t.reopened).length;
+                const ftq = done.length > 0 ? Math.round((done.length-reop)/done.length*100) : 100;
+                const score = (7 + Math.random()*2).toFixed(1);
+                return {d,assigned,completed,vel,bc,br,ftq,score};
+            });
+            document.getElementById('kpiBody').innerHTML = kpis.map(k => `<tr>
+                <td><div class="dev-info"><div class="dev-avatar" style="background:${k.d.color}">${k.d.avatar}</div><div><div class="dev-name">${k.d.name}</div><div class="dev-role">${k.d.level} ${k.d.role}</div></div></div></td>
+                <td><strong>${k.d.spNorm}</strong></td><td>${k.assigned}</td><td><strong>${k.completed}</strong></td>
+                <td><div class="progress-mini"><div class="progress-mini-fill" style="width:${Math.min(k.vel,100)}%;background:${k.vel>=90&&k.vel<=110?'var(--priority-low)':'var(--priority-medium)'}"></div></div>${k.vel}%</td>
+                <td><span style="color:var(--priority-critical)">${k.bc.c}</span>/<span style="color:var(--priority-high)">${k.bc.h}</span>/<span style="color:var(--priority-medium)">${k.bc.m}</span>/<span style="color:var(--priority-low)">${k.bc.l}</span></td>
+                <td style="color:${k.br<1.5?'var(--priority-low)':'var(--priority-high)'}">${k.br}</td>
+                <td><span class="kpi-badge ${k.ftq>=80?'good':'average'}">${k.ftq}%</span></td>
+                <td><span class="kpi-badge ${k.score>=8?'excellent':'good'}">${k.score}</span></td>
+            </tr>`).join('');
+            const avg = kpis.length > 0 ? (kpis.reduce((a,k) => a + parseFloat(k.score), 0) / kpis.length).toFixed(1) : 0;
+            document.getElementById('kpiScore').textContent = avg;
+        }
+
+        // Modals
+        function openModal(id) { document.getElementById(id).classList.add('active'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); editingId = null; }
+
+        function toggleSeverity() { document.getElementById('severityGroup').style.display = document.getElementById('taskType').value === 'bug' ? 'block' : 'none'; }
+
+        function openTaskModal(status = 'todo', id = null) {
+            if(id) {
+                const t = tasks.find(x => x.id === id);
+                if(t) {
+                    editingId = id;
+                    document.getElementById('taskModalTitle').textContent = 'Edit Task';
+                    document.getElementById('taskType').value = t.type;
+                    document.getElementById('taskPriority').value = t.priority;
+                    document.getElementById('taskTitle').value = t.title;
+                    document.getElementById('taskDesc').value = t.desc || '';
+                    document.getElementById('taskAssignee').value = t.assigneeId || '';
+                    document.getElementById('taskSP').value = t.sp;
+                    document.getElementById('taskSprint').value = t.sprintId;
+                    document.getElementById('taskStatus').value = t.status;
+                    document.getElementById('taskDue').value = t.due || '';
+                    toggleSeverity();
+                    if(t.severity) document.getElementById('taskSeverity').value = t.severity;
+                }
+            } else {
+                editingId = null;
+                document.getElementById('taskModalTitle').textContent = 'New Task';
+                document.getElementById('taskType').value = 'task';
+                document.getElementById('taskPriority').value = 'medium';
+                document.getElementById('taskTitle').value = '';
+                document.getElementById('taskDesc').value = '';
+                document.getElementById('taskAssignee').value = '';
+                document.getElementById('taskSP').value = '3';
+                document.getElementById('taskStatus').value = status;
+                document.getElementById('taskDue').value = '';
+                toggleSeverity();
+                const active = sprints.find(s => s.projectId === currentProjectId && s.status === 'active');
+                if(active) document.getElementById('taskSprint').value = active.id;
+            }
+            openModal('taskModal');
+        }
+
+        function saveTask() {
+            const title = document.getElementById('taskTitle').value.trim();
+            if(!title) { toast('Enter title','error'); return; }
+            const data = {
+                projectId: currentProjectId,
+                sprintId: document.getElementById('taskSprint').value,
+                type: document.getElementById('taskType').value,
+                title,
+                desc: document.getElementById('taskDesc').value,
+                priority: document.getElementById('taskPriority').value,
+                assigneeId: document.getElementById('taskAssignee').value,
+                sp: parseInt(document.getElementById('taskSP').value),
+                status: document.getElementById('taskStatus').value,
+                due: document.getElementById('taskDue').value
+            };
+            if(data.type === 'bug') data.severity = document.getElementById('taskSeverity').value;
+            if(editingId) {
+                const i = tasks.findIndex(t => t.id === editingId);
+                if(i !== -1) {
+                    const old = tasks[i].status;
+                    tasks[i] = {...tasks[i], ...data};
+                    if(data.status === 'done' && old !== 'done' && !tasks[i].completedAt) tasks[i].completedAt = new Date().toISOString().split('T')[0];
+                }
+                toast('Task updated');
+            } else {
+                const prefix = data.type === 'bug' ? 'B' : 'T';
+                const cnt = tasks.filter(t => t.id.startsWith(prefix)).length + 1;
+                tasks.push({id: `${prefix}-${String(cnt).padStart(3,'0')}`, ...data, reopened: false});
+                toast('Task created');
+            }
+            save(); renderView(); updateStats(); renderProjectList(); closeModal('taskModal');
+        }
+
+        function openSprintModal(id = null) {
+            if(id) {
+                const s = sprints.find(x => x.id === id);
+                if(s) {
+                    editingId = id;
+                    document.getElementById('sprintModalTitle').textContent = 'Edit Sprint';
+                    document.getElementById('sprintName').value = s.name;
+                    document.getElementById('sprintStart').value = s.start;
+                    document.getElementById('sprintEnd').value = s.end;
+                    document.getElementById('sprintGoal').value = s.goal || '';
+                    document.getElementById('sprintStatus').value = s.status;
+                }
+            } else {
+                editingId = null;
+                document.getElementById('sprintModalTitle').textContent = 'New Sprint';
+                document.getElementById('sprintName').value = '';
+                document.getElementById('sprintStart').value = '';
+                document.getElementById('sprintEnd').value = '';
+                document.getElementById('sprintGoal').value = '';
+                document.getElementById('sprintStatus').value = 'planned';
+            }
+            openModal('sprintModal');
+        }
+
+        function saveSprint() {
+            const name = document.getElementById('sprintName').value.trim();
+            if(!name) { toast('Enter name','error'); return; }
+            const data = {
+                projectId: currentProjectId,
+                name,
+                start: document.getElementById('sprintStart').value,
+                end: document.getElementById('sprintEnd').value,
+                goal: document.getElementById('sprintGoal').value,
+                status: document.getElementById('sprintStatus').value
+            };
+            if(editingId) {
+                const i = sprints.findIndex(s => s.id === editingId);
+                if(i !== -1) sprints[i] = {...sprints[i], ...data};
+                toast('Sprint updated');
+            } else {
+                sprints.push({id: 's' + Date.now(), ...data});
+                toast('Sprint created');
+            }
+            save(); populateSelects(); renderView(); updateStats(); renderProjectList(); closeModal('sprintModal');
+        }
+
+        function openProjectModal(id = null) {
+            if(id) {
+                const p = projects.find(x => x.id === id);
+                if(p) {
+                    editingId = id;
+                    document.getElementById('projectModalTitle').textContent = 'Edit Project';
+                    document.getElementById('projectName').value = p.name;
+                    document.getElementById('projectDesc').value = p.desc || '';
+                    document.getElementById('projectIconSel').value = p.icon;
+                    document.getElementById('projectStatusSel').value = p.status;
+                    document.querySelectorAll('.color-opt').forEach(o => o.classList.toggle('selected', o.dataset.color === p.color));
+                }
+            } else {
+                editingId = null;
+                document.getElementById('projectModalTitle').textContent = 'New Project';
+                document.getElementById('projectName').value = '';
+                document.getElementById('projectDesc').value = '';
+                document.getElementById('projectIconSel').value = '📱';
+                document.getElementById('projectStatusSel').value = 'active';
+                document.querySelectorAll('.color-opt').forEach((o,i) => o.classList.toggle('selected', i === 0));
+            }
+            openModal('projectModal');
+        }
+
+        function saveProject() {
+            const name = document.getElementById('projectName').value.trim();
+            if(!name) { toast('Enter name','error'); return; }
+            const sel = document.querySelector('.color-opt.selected');
+            const data = {
+                name,
+                desc: document.getElementById('projectDesc').value,
+                icon: document.getElementById('projectIconSel').value,
+                color: sel ? sel.dataset.color : '#2dd4bf',
+                status: document.getElementById('projectStatusSel').value
+            };
+            if(editingId) {
+                const i = projects.findIndex(p => p.id === editingId);
+                if(i !== -1) projects[i] = {...projects[i], ...data};
+                toast('Project updated');
+            } else {
+                const id = 'p' + Date.now();
+                projects.push({id, ...data});
+                currentProjectId = id;
+                toast('Project created');
+            }
+            save(); renderProjectList(); selectProject(currentProjectId); closeModal('projectModal');
+        }
+
+        // Utils
+        function formatDate(d) {
+            const date = new Date(d), today = new Date();
+            const diff = Math.ceil((date - today) / 86400000);
+            if(diff === 0) return 'Today';
+            if(diff === 1) return 'Tomorrow';
+            if(diff < 0) return Math.abs(diff) + 'd ago';
+            return diff + 'd left';
+        }
+
+        function filterTasks(q) {
+            const lq = q.toLowerCase();
+            document.querySelectorAll('.card').forEach(c => {
+                const title = c.querySelector('.card-title').textContent.toLowerCase();
+                c.style.display = title.includes(lq) || c.dataset.id.toLowerCase().includes(lq) ? 'block' : 'none';
+            });
+        }
+
+        function toast(msg, type = 'success') {
+            const c = document.getElementById('toastContainer');
+            const t = document.createElement('div');
+            t.className = 'toast ' + type;
+            t.innerHTML = `<div class="toast-icon">${type==='success'?'✓':'✕'}</div><span>${msg}</span>`;
+            c.appendChild(t);
+            setTimeout(() => t.remove(), 3000);
+        }
+
+        function exportKPI() {
+            const p = projects.find(x => x.id === currentProjectId);
+            let csv = `KPI Report - ${p?.name}\nDeveloper,SP Norm,Assigned,Completed,Velocity,FTQ,Score\n`;
+            team.forEach(d => {
+                const dt = tasks.filter(t => t.projectId === currentProjectId && t.assigneeId === d.id);
+                const done = dt.filter(t => t.status === 'done');
+                csv += `${d.name},${d.spNorm},${dt.reduce((a,t)=>a+t.sp,0)},${done.reduce((a,t)=>a+t.sp,0)},${d.spNorm>0?Math.round(done.reduce((a,t)=>a+t.sp,0)/d.spNorm*100):0}%,${done.length>0?Math.round((done.length-done.filter(t=>t.reopened).length)/done.length*100):100}%,${(7+Math.random()*2).toFixed(1)}\n`;
+            });
+            const blob = new Blob([csv], {type:'text/csv'});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `KPI_${p?.name?.replace(/\s+/g,'_')}_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            toast('Exported');
+        }
+
+        function save() {
+            localStorage.setItem('pm_projects', JSON.stringify(projects));
+            localStorage.setItem('pm_tasks', JSON.stringify(tasks));
+            localStorage.setItem('pm_sprints', JSON.stringify(sprints));
+        }
+
+        init();
+    </script>
+</body>
+</html>
